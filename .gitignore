@@ -1,0 +1,4 @@
+# Eval run outputs produced while developing skills
+*-workspace/
+.DS_Store
+Thumbs.db

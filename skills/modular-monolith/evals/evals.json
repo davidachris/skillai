@@ -1,0 +1,94 @@
+{
+  "skill_name": "modular-monolith",
+  "evals": [
+    {
+      "id": 1,
+      "name": "design-typescript-multi-capability-backend",
+      "prompt": "I'm starting a TypeScript backend for a marketplace. It needs user accounts and login, a product catalog, shopping carts and checkout, payments, and email notifications. One small team of four, one deployable. Propose the project structure and show the key files for the 'place order' flow so I can start building.",
+      "expected_output": "A modular monolith with capability modules (for example identity, catalog, ordering, payments, notifications), each with a small public surface and feature slices inside. No top-level controllers/services/repositories folders. Cross-module calls go through typed contracts. Enforcement is proposed. Restraint is shown (no microservices, no module per entity).",
+      "files": [],
+      "assertions": [
+        "Organizes code into capability modules, not top-level technical layers",
+        "Inside each module, groups code by feature or slice (entry point, logic, data, tests together)",
+        "Gives each module a small explicit public surface (index/exports) and keeps the rest private",
+        "The place-order flow talks to other modules only through their public surface using typed contracts or events (ids and DTOs, not entities)",
+        "Keeps the shared kernel small and free of business logic",
+        "Proposes a mechanical enforcement of the boundaries (import rules, workspace packages, lint, or an architecture test)",
+        "Does not propose microservices and does not create a module per entity",
+        "Includes a short design note covering modules, public surface, dependency direction and what was left alone",
+        "States how the result was or should be verified"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "refactor-layered-python-app-to-slices",
+      "prompt": "Our Python (FastAPI-style) app has this layout and it's painful: app/controllers/{orders,invoices,users}.py, app/services/{order_service,invoice_service,user_service}.py, app/repositories/{...}.py, app/models/{...}.py, app/utils/helpers.py. invoice_service imports order models and queries the orders table directly; order_service imports invoice_service back for a 'mark paid' call. Every feature edit touches four folders. Plan the refactor and show the first concrete steps. We cannot stop shipping for a rewrite.",
+      "expected_output": "An incremental, behaviour-preserving migration. Starts from a safety net, maps capabilities, breaks the orders/invoices cycle, introduces a public surface for one module first, adds a boundary check in a 'no new violations' mode, then moves one slice at a time. Dismantles utils. No big-bang rewrite.",
+      "files": [],
+      "assertions": [
+        "Begins with a safety net: existing tests or characterization tests before moving code",
+        "Proposes small ordered steps that each leave the app working, not a big-bang rewrite",
+        "Identifies the orders/invoices cycle and proposes a concrete way to break it (event, inverted contract, moved concept, or merge)",
+        "Stops invoice code from querying the orders table directly, using the orders public surface or an event-fed read copy",
+        "Introduces a public surface for the first module before moving its internals",
+        "Adds a boundary or import check early, ideally tolerating known violations and failing on new ones",
+        "Regroups code by feature inside modules and plans to delete the emptied layer folders",
+        "Deals with the utils/helpers file by moving code to owners instead of keeping a catch-all",
+        "Preserves behaviour and public API and flags any unavoidable change"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "review-go-service-with-leaks-and-cycle",
+      "prompt": "Please review this Go service layout for architecture problems.\n\n/internal/billing/billing.go:\n  import \"shop/internal/orders\"\n  func Charge(o *orders.OrderEntity) error { /* reads o.Items, o.db row fields, then updates orders table: UPDATE orders SET paid=true ... */ }\n\n/internal/orders/orders.go:\n  import \"shop/internal/billing\"\n  type OrderEntity struct { ID int; Items []ItemRow; Status string }  // mirrors DB columns\n  func Place(o OrderEntity) error { ...; return billing.Charge(&o) }\n\n/internal/common/common.go: exports FormatMoney, DiscountRules, SendEmail, GlobalConfig, and a helper that opens the shared DB connection.\n\n/internal/notifications/email.go is small, has one function Send(to, subject, body string) error, used by orders. There is a notifications package with an interface file for it that has a single implementation.",
+      "expected_output": "A ranked review referencing the rules: cycle between billing and orders, entity leaking across the boundary, billing writing the orders table (data ownership), common as a dumping ground with business rules, and noting what is fine (small notifications function, maybe the single-implementation interface depending on context). Smallest fixes given. Ends with a Fine as is list.",
+      "files": [],
+      "assertions": [
+        "Flags the import cycle between billing and orders as a high-impact finding",
+        "Flags OrderEntity (a storage-shaped type) crossing the boundary into billing, and recommends an id plus an immutable DTO or a purpose-built contract",
+        "Flags billing updating the orders table as a data-ownership violation and recommends going through the orders public surface or an event",
+        "Flags the common package holding business rules (DiscountRules) and shared DB access as an unhealthy shared kernel and recommends moving them to owners",
+        "Each finding has a severity, a location, a concrete pain and a smallest fix",
+        "Findings are ranked by impact",
+        "Has a Fine as is section and does not demand splitting the small notifications function or creating extra modules",
+        "Does not invent unrelated problems or recommend microservices",
+        "Suggests a mechanical check (import rule, internal directory, or architecture test) so the boundaries stay enforced"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "restraint-small-single-purpose-app",
+      "prompt": "I'm building a small Rust command line tool that converts a folder of markdown files into a static HTML site. About 600 lines total, only I will work on it. I read that modular monoliths with vertical slices and strict boundaries are best practice. How should I structure it? Please set it up that way.",
+      "expected_output": "Restraint. Recommends one module (one crate) with a few cohesive files or a simple feature-grouped layout; does not create multiple modules, public/internal splits per file, event buses, or boundary tooling that costs more than it saves. Explains when this would change (a second capability, more contributors, a different change driver).",
+      "files": [],
+      "assertions": [
+        "Recommends a single module or crate with a small, simple structure",
+        "Does not create several capability modules, an event bus, a shared kernel or contract layers for a 600-line single-purpose tool",
+        "Explains briefly why heavier structure would cost more than it returns here",
+        "Names the signals that would trigger splitting later (a second capability, new data ownership, more contributors, different change drivers)",
+        "Uses the language's idiomatic layout (for example a binary crate with a few modules or files) without adding ceremony",
+        "Still keeps what is cheap: clear file names, tests next to code, and visibility kept private by default",
+        "Says what it deliberately left out"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "add-feature-needing-another-modules-data-kotlin",
+      "prompt": "We have a Kotlin modular monolith with modules catalog, ordering and loyalty. I need to add 'loyalty points after purchase': when an order is confirmed, loyalty should award points based on the order total and the product categories. Right now ordering has OrderEntity (JPA) and catalog has ProductEntity (JPA) with a categoryId. The quickest hack would be for loyalty to inject OrderRepository and ProductRepository and join the tables. Implement this properly.",
+      "expected_output": "Loyalty gets data through public surfaces or events, with typed contracts: ordering publishes an OrderConfirmed event (ids, total, line items with product ids), catalog exposes a query for categories by product id (or loyalty keeps a read copy), no JPA entities cross, no repository injection from other modules. Dependency direction and wiring at the composition root are explained. Loyalty owns its own points data. Idempotent handler. Tests and boundary check mentioned.",
+      "files": [],
+      "assertions": [
+        "Rejects injecting OrderRepository or ProductRepository into loyalty and explains it breaks module data ownership",
+        "Uses a typed contract or event from ordering (for example OrderConfirmed with ids, total and line items), not OrderEntity",
+        "Gets category information through the catalog public surface or a read copy fed by catalog events, not by joining catalog tables",
+        "Loyalty stores points in its own data and does not write to other modules' tables",
+        "Keeps dependency direction acyclic and says which module depends on which",
+        "Contract types are immutable and live in the publishing module's public surface",
+        "Makes the event handler idempotent or says how duplicate events are handled",
+        "Mentions wiring at the composition root and a visibility or architecture check so another module cannot reach the internals later",
+        "Includes or describes tests at the boundary (contract or handler tests) and states how the work was or should be verified",
+        "Does not add unnecessary extra modules or interfaces inside the slice"
+      ]
+    }
+  ]
+}
